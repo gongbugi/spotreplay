@@ -1,0 +1,5 @@
+# 비밀값 (git에 넣지 않는다)
+.env
+
+# Claude Code 개인 설정
+.claude/settings.local.json
