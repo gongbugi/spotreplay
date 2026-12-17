@@ -1,0 +1,12 @@
+# spotreplay 서비스 묶음. 1주차는 Nginx 첫 화면만 (앱, DB, cloudflared는 뒤에 더한다)
+# 작성 Claude, 이해 확인 본인 (통과), 2026-12-17
+
+services:
+  nginx:
+    # Nginx 공식 이미지의 stable 1.30, VM과 같은 Debian 13 (trixie) 기반. latest는 쓰지 않는다
+    image: nginx:1.30-trixie
+    ports:
+      # VM의 127.0.0.1:80 → 컨테이너 80. VM 안에서만 열린다 (들어오는 포트 0)
+      - "127.0.0.1:80:80"
+    # VM이 다시 켜져도 저절로 뜬다. 손으로 멈춘 것은 그대로 둔다
+    restart: unless-stopped
