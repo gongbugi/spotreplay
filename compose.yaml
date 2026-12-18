@@ -1,5 +1,5 @@
-# spotreplay 서비스 묶음. 1주차는 Nginx 첫 화면만 (앱, DB, cloudflared는 뒤에 더한다)
-# 작성 Claude, 이해 확인 본인 (통과), 2026-12-17
+# spotreplay 서비스 묶음. 1주차는 Nginx 첫 화면과 Cloudflare 터널 (앱, DB는 뒤에 더한다)
+# 작성 Claude, 이해 확인 본인 (통과), 2026-12-18
 
 services:
   nginx:
@@ -10,3 +10,20 @@ services:
       - "127.0.0.1:80:80"
     # VM이 다시 켜져도 저절로 뜬다. 손으로 멈춘 것은 그대로 둔다
     restart: unless-stopped
+
+  cloudflared:
+    # Cloudflare 공식 이미지. 판을 박아 둔다 (latest는 쓰지 않는다)
+    image: cloudflare/cloudflared:2026.12.2
+    # 이미지가 cloudflared를 먼저 부르므로 그 뒤 인자만 적는다.
+    # VM에서 Cloudflare로 밖으로 연결한다. 어느 주소를 어디로 보낼지는 대시보드가 갖는다 (원격 관리 터널)
+    command: tunnel --no-autoupdate run --token-file /run/secrets/tunnel_token
+    # ports가 없다: 이 컨테이너는 아무 포트도 열지 않는다
+    secrets:
+      - tunnel_token
+    restart: unless-stopped
+
+secrets:
+  # 토큰 값은 레포에 없다. VM의 레포 밖 파일 (주인 65532, 권한 400)을 컨테이너 /run/secrets/tunnel_token에 연결한다
+  # 4주차에 Secret Manager로 옮긴다
+  tunnel_token:
+    file: /etc/spotreplay/tunnel-token
