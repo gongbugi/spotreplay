@@ -1,0 +1,16 @@
+# PC 개발용 묶음. VM에서는 쓰지 않는다 (VM은 compose.yaml)
+# 작성 Claude, 이해 확인 본인 (통과), 2026-12-19
+
+services:
+  app:
+    # 레포 맨 위 Dockerfile로 앱 이미지를 만든다 (VM, Cloud Run과 같은 이미지)
+    build: .
+    volumes:
+      # 레포의 src/ (Laravel 프로젝트)를 컨테이너 /var/www/html에 연결한다. PC에서 고치면 바로 반영된다
+      - ./src:/var/www/html
+    # 오늘은 Laravel 내장 개발 서버로 띄운다. Nginx + FPM 연결은 VM에 올릴 때 한다
+    # 컨테이너 안에서는 모든 주소 (0.0.0.0)에서 받아야 포트 연결로 들어온 요청을 받는다
+    command: php artisan serve --host=0.0.0.0 --port=8000
+    ports:
+      # PC의 127.0.0.1:8000 → 컨테이너 8000. PC 안에서만 열린다
+      - "127.0.0.1:8000:8000"
