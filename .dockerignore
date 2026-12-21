@@ -3,3 +3,6 @@
 .git
 src/vendor
 src/.env
+
+# 레포 맨 위 .env (PC 개발 DB 비밀번호). 이미지 만들 때 보내지 않는다 (작성 Claude, 이해 확인 본인 (통과), 2026-12-21)
+.env
