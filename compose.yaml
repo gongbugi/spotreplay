@@ -1,5 +1,6 @@
-# spotreplay 서비스 묶음. 1주차는 Nginx 첫 화면과 Cloudflare 터널 (앱, DB는 뒤에 더한다)
-# 작성 Claude, 이해 확인 본인 (통과), 2026-12-18
+# spotreplay 서비스 묶음 (VM). Nginx 첫 화면, Cloudflare 터널, DB, 매일 수집
+# nginx, cloudflared: 작성 Claude, 이해 확인 본인 (통과), 2026-12-18
+# mariadb, scheduler: 작성 Claude, 이해 확인 본인 (통과), 2026-12-26
 
 services:
   nginx:
@@ -22,8 +23,65 @@ services:
       - tunnel_token
     restart: unless-stopped
 
+  mariadb:
+    # PC 개발 환경과 같은 판 (지금 LTS)
+    image: mariadb:12.3
+    environment:
+      # 처음 뜰 때 한 번만 쓰인다: DB와 앱 계정을 만든다. 비밀번호는 값이 아니라 파일 위치를 준다
+      MARIADB_DATABASE: spotreplay
+      MARIADB_USER: spotreplay
+      MARIADB_PASSWORD_FILE: /run/secrets/db_password
+      MARIADB_ROOT_PASSWORD_FILE: /run/secrets/db_root_password
+    secrets:
+      - db_password
+      - db_root_password
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    # ports 없음: VM에도 3306을 열지 않는다
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      # e2-micro는 느려서 처음 DB를 만드는 시간을 PC (30초)보다 길게 준다
+      start_period: 120s
+    restart: unless-stopped
+
+  scheduler:
+    # PC에서 만들어 파일로 보낸 앱 이미지 (V1). 3주차에 Artifact Registry 주소로 바꾼다
+    image: spotreplay-app:2026-12-26
+    # Docker Hub에서 찾지 않는다. VM에 없으면 바로 오류가 난다
+    pull_policy: never
+    # 1분마다 「지금 할 예약이 있나」를 보는 Laravel 명령. 예약은 src/routes/console.php에 있다
+    command: php artisan schedule:work
+    # 멈추라는 신호를 PHP에 제대로 전하는 작은 프로그램 (tini)을 1번으로 둔다
+    init: true
+    environment:
+      DB_CONNECTION: mariadb
+      DB_HOST: mariadb
+      DB_DATABASE: spotreplay
+      DB_USERNAME: spotreplay
+      DB_PASSWORD_FILE: /run/secrets/db_password
+      # 로그를 파일이 아니라 docker compose logs로
+      LOG_CHANNEL: stderr
+      # GCP 출입증은 넣지 않는다: VM에 붙은 서비스 계정 spotreplay-vm을 메타데이터 서버로 쓴다
+    secrets:
+      - db_password
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  mariadb-data:
+
 secrets:
   # 토큰 값은 레포에 없다. VM의 레포 밖 파일 (주인 65532, 권한 400)을 컨테이너 /run/secrets/tunnel_token에 연결한다
   # 4주차에 Secret Manager로 옮긴다
   tunnel_token:
     file: /etc/spotreplay/tunnel-token
+  # DB 비밀번호 둘. 터널 토큰과 같이 VM의 레포 밖 파일 (주인 root, 권한 400)
+  db_password:
+    file: /etc/spotreplay/db-password
+  db_root_password:
+    file: /etc/spotreplay/db-root-password

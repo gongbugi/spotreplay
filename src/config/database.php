@@ -71,7 +71,9 @@ return [
             'port' => env('DB_PORT', '3306'),
             'database' => env('DB_DATABASE', 'laravel'),
             'username' => env('DB_USERNAME', 'root'),
-            'password' => env('DB_PASSWORD', ''),
+            // VM에서는 비밀번호를 환경 변수가 아니라 파일로 받는다 (docker inspect에 값이 안 보이게, 12-18 결정과 같은 방식).
+            // 작성 Claude, 이해 확인 본인 (통과), 2026-12-26
+            'password' => env('DB_PASSWORD_FILE') ? trim(file_get_contents(env('DB_PASSWORD_FILE'))) : env('DB_PASSWORD', ''),
             'unix_socket' => env('DB_SOCKET', ''),
             'charset' => env('DB_CHARSET', 'utf8mb4'),
             'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),

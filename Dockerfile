@@ -20,3 +20,15 @@ COPY --from=composer/composer:2-bin /composer /usr/bin/composer
 
 # Laravel 프로젝트가 놓이는 곳. PC에서는 레포의 src/가 여기로 연결된다
 WORKDIR /var/www/html
+
+# ----- 여기부터는 VM과 Cloud Run용: 코드를 이미지 안에 넣는다. PC에서는 compose.dev.yaml이 src/를 위에 덮어 연결한다
+# 작성 Claude, 이해 확인 본인 (통과), 2026-12-26
+
+# 패키지 목록이 그대로면 아래 받기 단계는 다시 하지 않는다 (Docker 층 재사용). 그래서 코드보다 먼저 복사한다
+COPY src/composer.json src/composer.lock ./
+# composer.lock에 적힌 판 그대로. --no-dev: 시험 도구는 운영에 넣지 않는다. 코드가 아직 없어 스크립트는 다음 단계에서
+RUN composer install --no-dev --no-interaction --no-progress --no-scripts --no-autoloader
+
+COPY src/ ./
+# 클래스를 찾는 표를 만들고, 골격의 스크립트 (package:discover)를 돌린다
+RUN composer dump-autoload --no-dev --optimize
