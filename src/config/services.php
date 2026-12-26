@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    // GCP. 비밀값은 여기 적지 않는다 (작성 Claude, 이해 확인 본인 (통과), 2026-12-26)
+    'gcp' => [
+        'project' => env('GCP_PROJECT', 'spotreplay'),
+        'raw_bucket' => env('GCP_RAW_BUCKET', 'spotreplay-raw-spotreplay'),
+        // PC에서만 명령마다 넘긴다 (P1). VM에서는 비어 있고 메타데이터 서버를 쓴다
+        'access_token' => env('GCP_ACCESS_TOKEN'),
+    ],
+
 ];
