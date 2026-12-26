@@ -6,3 +6,11 @@ src/.env
 
 # 레포 맨 위 .env (PC 개발 DB 비밀번호). 이미지 만들 때 보내지 않는다 (작성 Claude, 이해 확인 본인 (통과), 2026-12-21)
 .env
+
+# PC에서 생긴 것은 운영 이미지에 넣지 않는다: 로그, 수집 임시 파일, 안 쓰는 SQLite, 시험 도구까지 적힌 캐시
+# 작성 Claude, 이해 확인 본인 (통과), 2026-12-26
+src/bootstrap/cache/*.php
+src/storage/logs/*.log
+src/storage/app/private/collect
+src/storage/framework/views/*.php
+src/database/*.sqlite
