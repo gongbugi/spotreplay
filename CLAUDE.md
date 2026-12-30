@@ -43,6 +43,14 @@ GCP 공부를 겸하므로 **콘솔 방법과 명령을 둘 다** 준다 (본인
 | Cloud Shell | bash | 한 번에 40분을 넘는 일은 끊긴다 |
 | VM (PC에서 IAP 터널로 SSH) | bash | e2-micro라 메모리 1GB에 스왑 1GB |
 
+GCP 명령은 주기 전에 확인한다 (Google `gcloud` 스킬에서 고름, 본인 2026-12-29 「규칙만 옮기기」)
+
+- 낼 명령 그대로 `gcloud.cmd help <명령>`을 돌려 옵션 이름을 확인한다. 기억으로 쓰지 않는다
+- `--project`와 `--zone`이나 `--location`을 적는다. 목록 명령에는 `--filter`, `--format`, `--limit` 중 하나를 붙인다
+- 미리 보기 옵션 (`--dry-run`, `--validate-only`)이 있으면 그것부터 돌린다
+- 지우기, 권한 변경, API 켜기는 허락받은 뒤에 한다. 이런 명령에 `--quiet`를 붙이지 않는다
+- `gcloud storage rm`과 `rsync`는 확인 질문 없이 바로 실행된다. 버킷 경로를 먼저 `ls`로 본다
+
 ## 도구
 
 레포 `.mcp.json`에 있다. 이 폴더에서 연 세션에서만 잡히고, 처음 열 때 연결 허락을 눌러야 켜진다.
