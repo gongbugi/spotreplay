@@ -12,7 +12,7 @@ use Throwable;
 
 // 스팟 수집 한 번: 목록 → 부르기 → 원본 올리기 → 표에 넣기.
 // 원본을 먼저 올린다. 표는 원본에서 다시 만들 수 있지만 원본은 30일이 지나면 다시 못 받는다
-// 작성 Claude, 이해 확인 본인 (통과), 2026-12-26
+// 작성 Claude, 이해 확인 본인 (통과), 2026-12-26. 12-29 목록을 못 받은 존 세기 (통과)
 final class SpotCollector
 {
     public function __construct(
@@ -31,7 +31,7 @@ final class SpotCollector
 
             $name = 'run-'.$run->started_at->format('Ymd\THis\Z');
             $prefix = 'raw/'.$run->started_at->format('Y/m')."/{$name}";
-            $failed = 0;
+            $failed = count($this->targets->failedZones);   // 목록을 못 받은 존도 실패로 센다
             // 작은 쪽 (리전)을 먼저 끝내고 올린다: 존에서 끊겨도 리전은 남는다 (collect.sh와 같은 순서)
             foreach (['region' => $regions, 'zone' => $zones] as $kind => $targets) {
                 $folder = "{$name}/{$kind}";
@@ -42,7 +42,7 @@ final class SpotCollector
 
             $failed += $this->saveFolder("{$dir}/{$name}", $run);
 
-            return [count($regions) + count($zones), $failed, 'gs://'.config('services.gcp.raw_bucket')."/{$prefix}-*.tar.gz"];
+            return [count($regions) + count($zones) + count($this->targets->failedZones), $failed, 'gs://'.config('services.gcp.raw_bucket')."/{$prefix}-*.tar.gz"];
         });
     }
 

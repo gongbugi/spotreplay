@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Collect\SpotCollector;
 use App\Collect\Target;
 use App\Gcp\RawBucket;
 use App\Models\CollectionRun;
@@ -13,10 +14,11 @@ use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
+use RuntimeException;
 use Tests\TestCase;
 
 // GCP를 부르지 않고 가짜 응답으로 본다. DB는 메모리 안 SQLite
-// 작성 Claude, 이해 확인 본인 (통과), 2026-12-26
+// 작성 Claude, 이해 확인 본인 (통과), 2026-12-26. 12-29 존마다 요청하는 시험 둘 (통과)
 class CollectSpotTest extends TestCase
 {
     use RefreshDatabase;
@@ -39,14 +41,17 @@ class CollectSpotTest extends TestCase
         ];
     }
 
-    private function fakeGcp(mixed $history): void
+    // 존 셋: a와 b에는 e2-standard-4가 있고 c에는 맞는 것이 없다. 존 목록은 일부러 두 쪽으로 나눠 준다
+    private function fakeGcp(mixed $history, mixed $zoneB = null): void
     {
+        $types = Http::response(['items' => [['name' => 'e2-standard-4']]]);
         Http::fake([
-            '*/aggregated/machineTypes*' => Http::response(['items' => [
-                'zones/us-west1-a' => ['machineTypes' => [['zone' => 'us-west1-a', 'name' => 'e2-standard-4']]],
-                'zones/us-west1-b' => ['machineTypes' => [['zone' => 'us-west1-b', 'name' => 'e2-standard-4']]],
-                'zones/empty' => ['warning' => []],
-            ]]),
+            '*/zones?*' => Http::sequence()
+                ->push(['items' => [['name' => 'us-west1-a'], ['name' => 'us-west1-b']], 'nextPageToken' => 'p2'])
+                ->push(['items' => [['name' => 'us-west1-c']]]),
+            '*/zones/us-west1-a/machineTypes*' => $types,
+            '*/zones/us-west1-b/machineTypes*' => $zoneB ?? $types,
+            '*/zones/us-west1-c/machineTypes*' => Http::response(['warning' => ['code' => 'NO_RESULTS_ON_PAGE']]),
             '*/advice/capacityHistory' => $history,
             'storage.googleapis.com/*' => fn (Request $r) => Http::response(['md5Hash' => base64_encode(md5($r->body(), true))]),
         ]);
@@ -63,8 +68,39 @@ class CollectSpotTest extends TestCase
         $this->assertSame(2, SpotPrice::count());
         $run = CollectionRun::sole();
         $this->assertSame(['succeeded', 3, 0], [$run->status, $run->requests_total, $run->requests_failed]);
-        Http::assertSentCount(1 + 3 + 2);
+        Http::assertSentCount(2 + 3 + 3 + 2);   // 존 목록 두 쪽, 존마다 한 번, 수집 3건, 올리기 2번
         Http::assertSent(fn (Request $r) => str_contains($r->url(), 'ifGenerationMatch=0') && str_contains(urldecode($r->url()), '-zone.tar.gz'));
+    }
+
+    public function test_한_존의_목록을_못_받아도_나머지는_모으고_일부_실패로_남긴다(): void
+    {
+        $this->fakeGcp(Http::response($this->history()), zoneB: Http::response('', 503));
+
+        $this->artisan('collect:spot')->assertFailed();
+
+        // 리전 1 + 존 a = 2건은 표에. 못 받은 존 b가 실패 1
+        $this->assertSame(4, SpotPreemptionRate::count());
+        $run = CollectionRun::sole();
+        $this->assertSame(['partial', 3, 1], [$run->status, $run->requests_total, $run->requests_failed]);
+    }
+
+    public function test_목록을_하나도_못_받으면_빈_원본을_올리지_않고_멈춘다(): void
+    {
+        Http::fake([
+            '*/zones?*' => Http::response(['items' => [['name' => 'us-west1-a']]]),
+            '*/zones/us-west1-a/machineTypes*' => Http::response('no', 403),
+            // 올리기도 되는 것처럼 답해 둔다. 막아 두면 코드가 안 멈춰도 여기서 멈춰 시험이 통과해 버린다
+            'storage.googleapis.com/*' => fn (Request $r) => Http::response(['md5Hash' => base64_encode(md5($r->body(), true))]),
+        ]);
+
+        try {
+            app(SpotCollector::class)->all();
+        } catch (RuntimeException) {
+            // 멈추는 것이 맞다. 무엇이 남았는지는 아래에서 본다
+        }
+
+        $this->assertSame('failed', CollectionRun::sole()->status);
+        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), 'storage.googleapis.com'));
     }
 
     public function test_다시_돌리면_새로_넣지_않고_처음_값을_지킨다(): void
